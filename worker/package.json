@@ -1,0 +1,14 @@
+{
+  "name": "mile-stone-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "migrate:local": "wrangler d1 migrations apply mile-stone --local",
+    "migrate:remote": "wrangler d1 migrations apply mile-stone --remote",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

@@ -1,0 +1,211 @@
+/* mile-stone のスタイル */
+:root {
+  --bar: #0070c0;
+  --ink: #1a1a1a;
+  --muted: #777;
+  --line: #222;
+  --col-width: 260px;
+  --ms-inset: 14px;
+  --danger: #c62828;
+  --warn: #e07b00;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #fff; }
+button, select, input, textarea { font: inherit; }
+
+/* ---------- ヘッダーとフッター ---------- */
+.topbar {
+  background: var(--bar); color: #fff;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 10px 16px; min-height: 56px;
+}
+.topbar h1 { margin: 0 8px 0 0; font-size: 1.25rem; letter-spacing: .03em; }
+.topbar h1 a { color: inherit; text-decoration: none; }
+.topbar select, .topbar button {
+  border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.12); color: #fff;
+  border-radius: 6px; padding: 5px 10px; cursor: pointer;
+}
+.topbar select option { color: var(--ink); }
+.topbar button:hover { background: rgba(255,255,255,.25); }
+.spacer { flex: 1; }
+.sort-toggle { display: inline-flex; }
+.sort-toggle button { border-radius: 0; }
+.sort-toggle button:first-child { border-radius: 6px 0 0 6px; }
+.sort-toggle button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.sort-toggle button.active { background: #fff; color: var(--bar); font-weight: 600; }
+#lock-btn.unlocked { background: #fff; color: var(--bar); font-weight: 600; }
+#save-status { font-size: .85rem; opacity: .9; min-width: 4em; }
+#save-status.error { color: #ffd6d6; font-weight: 600; }
+.bottombar { background: var(--bar); height: 28px; margin-top: auto; }
+#hint { margin: 8px 16px 0; color: var(--muted); font-size: .85rem; min-height: 1em; }
+
+/* ---------- ボード ---------- */
+#board-root { padding: 16px; overflow-x: auto; flex: 1; }
+.board { display: flex; align-items: flex-start; gap: 0; width: max-content; min-width: 100%; }
+.group { display: flex; align-items: flex-start; }
+.group.done { margin-left: auto; padding-left: 24px; gap: 24px; }
+.group.undone:not(:has(.gutter)) { gap: 24px; }
+.column { width: var(--col-width); flex: none; }
+.empty, .welcome { color: var(--muted); }
+.welcome h2 { color: var(--ink); font-size: 1.1rem; }
+
+/* ---------- ボックス ---------- */
+.box {
+  position: relative; border: 1px solid var(--line);
+  padding: 10px 30px 10px 30px; min-height: 56px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; overflow-wrap: anywhere;
+}
+.box.editable { cursor: pointer; }
+.box.editable:hover { outline: 2px solid rgba(0,112,192,.55); outline-offset: -2px; }
+.task-box { border-radius: 10px; min-height: 62px; font-size: 1.05rem; z-index: 1; }
+.milestone-box { margin: 0 var(--ms-inset); border-top: none; }
+.done-check { position: absolute; left: 8px; top: 8px; width: 16px; height: 16px; margin: 0; cursor: pointer; }
+.done-check:disabled { cursor: default; }
+.title { max-width: 100%; }
+.title .katex-display { margin: .3em 0; overflow-x: auto; overflow-y: hidden; }
+.placeholder { color: var(--muted); font-style: italic; }
+.deadline { margin-top: 4px; font-size: .78rem; color: #444; }
+.deadline.soon { color: var(--warn); font-weight: 600; }
+.deadline.overdue { color: var(--danger); font-weight: 700; }
+
+/* 完了したボックス（色を薄くしてその位置に残す） */
+.box.done .title, .box.done .deadline { color: #9a9a9a; }
+.milestone-box.done { border-color: #bbb; }
+.milestone-box.done .title { text-decoration: line-through; text-decoration-color: #bbb; }
+.task-box.done { border-color: #999; }
+
+/* ---------- ＋ボタン（挿入位置） ---------- */
+.gutter {
+  border: none; background: transparent; color: var(--bar);
+  font-size: 1.1rem; font-weight: 700; line-height: 1; cursor: pointer;
+  opacity: .18; transition: opacity .12s, background .12s;
+}
+.gutter:hover, .gutter:focus-visible { opacity: 1; background: rgba(0,112,192,.1); }
+.task-gutter { width: 28px; height: 62px; border-radius: 8px; flex: none; }
+.group.undone > .task-gutter:only-child {
+  width: auto; height: auto; padding: 18px 26px; opacity: 1;
+  border: 2px dashed var(--bar); border-radius: 10px; font-size: 1rem;
+}
+.group.undone > .task-gutter:only-child::after { content: " 最初のタスクを追加"; }
+.milestones { display: flex; flex-direction: column; }
+/* マイルストーンの＋ボタンはボックスの境界に重ねて置き，ボックスの積み重ねを崩さない */
+.ms-gutter {
+  position: relative; z-index: 2; height: 16px; margin: -8px calc(var(--ms-inset) + 40px);
+  border-radius: 8px; font-size: .9rem; padding: 0;
+}
+.ms-gutter:hover, .ms-gutter:focus-visible { background: #fff; box-shadow: 0 0 0 1px var(--bar); }
+
+/* ドラッグ中 */
+.drag-ghost { opacity: .35; }
+.sortable-chosen .box, .sortable-chosen.box { box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+
+/* ---------- ダイアログ ---------- */
+dialog { border: none; border-radius: 12px; padding: 0; width: min(520px, 94vw); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog form, dialog .panel { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+dialog h2 { margin: 0 0 4px; font-size: 1.1rem; }
+dialog label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+dialog label.inline { flex-direction: row; align-items: center; }
+dialog input[type=text], dialog input[type=password], dialog input[type=date], dialog textarea {
+  border: 1px solid #bbb; border-radius: 6px; padding: 6px 8px;
+}
+dialog textarea { resize: vertical; font-family: ui-monospace, monospace; font-size: .9rem; }
+#pin-input { font-size: 1.6rem; letter-spacing: .5em; text-align: center; width: 9em; align-self: center; }
+.preview { min-height: 48px; border: 1px dashed #bbb; border-radius: 6px; padding: 8px; text-align: center; overflow-wrap: anywhere; }
+.row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.actions button, .row button { border: 1px solid #bbb; background: #f6f6f6; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+.actions .primary { background: var(--bar); border-color: var(--bar); color: #fff; }
+.actions .danger { color: var(--danger); border-color: var(--danger); background: #fff; }
+.error { color: var(--danger); margin: 0; min-height: 1.2em; font-size: .9rem; }
+.note { color: var(--muted); font-size: .82rem; margin: 0; }
+
+@media (max-width: 640px) {
+  :root { --col-width: 220px; }
+  .topbar h1 { width: 100%; }
+}
+
+/* ---------- お知らせの帯 ---------- */
+.banner { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0; padding: 8px 12px; border-radius: 8px; font-size: .92rem; }
+.banner[hidden] { display: none; }
+.banner.ok { background: #e7f4e4; border: 1px solid #8cc084; }
+.banner.info { background: #e8f1fb; border: 1px solid #8fb6e0; }
+.banner.error { background: #fdecec; border: 1px solid #e29b9b; }
+#banner-text { flex: 1; overflow-wrap: anywhere; }
+.banner button { border: 1px solid #999; background: #fff; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+#banner-close { border: none; background: transparent; font-size: 1.1rem; }
+
+/* ---------- 変更履歴とAIへの依頼 ---------- */
+dialog.wide { width: min(1100px, 96vw); }
+.history-layout { display: flex; gap: 14px; min-height: 360px; max-height: 64vh; }
+#history-list { list-style: none; margin: 0; padding: 0; width: 330px; flex: none; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; }
+#history-list li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid #eee; }
+#history-list li.selected { background: #eef5fc; }
+.history-label { flex: 1; text-align: left; border: none; background: transparent; cursor: pointer; padding: 2px; font-size: .85rem; }
+.history-label .summary { display: block; color: #555; font-size: .8rem; overflow-wrap: anywhere; }
+.history-label .time { color: var(--muted); }
+.src { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: .75rem; background: #eee; }
+.src-link, .src-api { background: #fff1d6; }
+.src-restore { background: #e3ecfb; }
+.restore { border: 1px solid #bbb; background: #f6f6f6; border-radius: 6px; padding: 3px 8px; font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.restore:disabled { opacity: .5; cursor: default; }
+.history-preview { flex: 1; overflow: auto; border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+.history-preview .column { --col-width: 200px; width: 200px; }
+.history-preview .box { font-size: .85rem; min-height: 44px; }
+.steps { margin: 0; padding-left: 1.3em; font-size: .88rem; color: #333; }
+.inline-label { flex-direction: row !important; align-items: center; gap: 8px !important; }
+#ai-pin { width: 6em; letter-spacing: .3em; }
+#ai-text { font-family: ui-monospace, monospace; font-size: .8rem; resize: vertical; border: 1px solid #bbb; border-radius: 6px; padding: 8px; }
+.ai-section { display: flex; flex-direction: column; gap: 6px; }
+.ai-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ai-section h3 { margin: 0; font-size: .95rem; }
+.ai-section h3 .note { font-weight: normal; margin-left: 6px; }
+.ai-section-head button { border: 1px solid #bbb; background: #f6f6f6; border-radius: 6px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+.ai-section-head button.primary { background: var(--bar); border-color: var(--bar); color: #fff; }
+#ai-short { font-size: .85rem; border: 1px solid #bbb; border-radius: 6px; padding: 8px; resize: vertical; }
+.warning { margin: 0; color: var(--warn); font-size: .85rem; }
+
+/* ---------- ユーザーの管理 ---------- */
+.admin-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.admin-table th, .admin-table td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
+.admin-table th { color: var(--muted); font-weight: normal; font-size: .8rem; }
+.admin-table td:last-child { text-align: right; }
+.danger-btn { border: 1px solid var(--danger); color: var(--danger); background: #fff; border-radius: 6px; padding: 3px 12px; cursor: pointer; }
+.danger-btn:disabled { border-color: #ccc; color: #aaa; cursor: default; }
+
+/* ---------- 見出し，本文（Markdown），詳細 ---------- */
+.box .title a { color: inherit; text-decoration: underline; }
+.box .title code { font-size: .9em; background: rgba(255,255,255,.55); padding: 0 3px; border-radius: 3px; }
+.body-mark { position: absolute; right: 8px; top: 6px; font-size: .95rem; color: rgba(0,0,0,.45); line-height: 1; }
+.box.done .body-mark { color: rgba(0,0,0,.25); }
+.preview-label { font-size: .8rem; color: var(--muted); margin-bottom: -6px; }
+.preview { text-align: left; }
+.preview-title { font-weight: 700; text-align: center; margin-bottom: 4px; }
+.markdown { overflow-wrap: anywhere; line-height: 1.6; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown p, .markdown ul, .markdown ol, .markdown pre, .markdown blockquote, .markdown table { margin: .45em 0; }
+.markdown ul, .markdown ol { padding-left: 1.4em; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4 { font-size: 1rem; margin: .7em 0 .3em; }
+.markdown code { background: #f2f2f2; padding: 0 4px; border-radius: 3px; font-size: .9em; }
+.markdown pre { background: #f6f6f6; padding: 8px 10px; border-radius: 6px; overflow-x: auto; }
+.markdown pre code { background: none; padding: 0; }
+.markdown blockquote { border-left: 3px solid #ccc; padding-left: 10px; color: #555; }
+.markdown table { border-collapse: collapse; }
+.markdown th, .markdown td { border: 1px solid #ddd; padding: 3px 8px; }
+.markdown .katex-display { overflow-x: auto; overflow-y: hidden; }
+.detail-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .85rem; }
+.detail-head .deadline { margin: 0; font-size: .85rem; }
+.status { padding: 1px 8px; border-radius: 10px; font-size: .78rem; }
+.status.is-done { background: #e3e3e3; color: #555; }
+.status.is-open { background: #e7f4e4; color: #2e6b27; }
+.detail-title { font-size: 1.2rem; margin: 4px 0 0; }
+.detail-body { max-height: 60vh; overflow-y: auto; border-top: 1px solid #eee; padding-top: 10px; }
+#box-dialog input[name=boxTitle] { font-size: 1rem; }
+
+/* ユーザーIDは小文字で統一されるため，入力欄でも小文字で表示する */
+#user-dialog input[name=userId] { text-transform: lowercase; }

@@ -1,0 +1,33 @@
+# API tokens
+tokens.json
+tokens.json.enc
+# Python
+.venv_*/
+__pycache__/
+*.py[cod]
+# Jupyter
+.ipynb_checkpoints/
+# Test
+.pytest_cache/
+# Machine Learning
+datasets/
+outputs/
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/pdf-style.css
+# WSL
+*.Identifier
+# mile-stone（ローカルのNode.js，依存パッケージ，ローカルのD1）
+.tools/
+node_modules/
+.wrangler/
+# 開発の記録とAIの作業用のファイル（公開リポジトリに含めない）
+.ai/
+.orders/
+.reports/
+.logs/
+.gitmodules
+a.pdf
+CLAUDE.md
+AGENTS.md

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mile-stone</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/katex/katex.min.js" defer></script>
+  <script src="vendor/sortablejs/Sortable.min.js" defer></script>
+  <script src="vendor/marked/marked.min.js" defer></script>
+  <script src="vendor/dompurify/purify.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1><a href="./">mile-stone</a></h1>
+    <select id="user-select" aria-label="ユーザー"></select>
+    <button id="new-user-btn" type="button">＋ ユーザー</button>
+    <span class="spacer"></span>
+    <div class="sort-toggle" role="group" aria-label="並び順">
+      <button type="button" data-mode="manual">任意の並び</button>
+      <button type="button" data-mode="deadline">期日が近い順</button>
+    </div>
+    <button id="ai-btn" type="button" title="生成AIに編集を依頼するための説明文をコピー" hidden>AIに依頼</button>
+    <button id="history-btn" type="button" title="変更履歴を表示して過去の版に戻す" hidden>履歴</button>
+    <button id="export-btn" type="button" title="ボードをJSONで保存" hidden>JSON</button>
+    <span id="save-status" aria-live="polite"></span>
+    <button id="admin-btn" type="button" title="ユーザーの管理（管理者のみ）" hidden>管理</button>
+    <button id="pin-change-btn" type="button" title="PINを変更する" hidden>PIN変更</button>
+    <button id="lock-btn" type="button" hidden></button>
+  </header>
+
+  <div id="banner" class="banner" role="status" hidden>
+    <span id="banner-text"></span>
+    <button id="banner-undo" type="button" hidden>元に戻す</button>
+    <button id="banner-close" type="button" aria-label="閉じる">×</button>
+  </div>
+  <p id="hint"></p>
+  <main id="board-root"></main>
+  <footer class="bottombar"></footer>
+
+  <!-- PINの入力 -->
+  <dialog id="pin-dialog">
+    <form>
+      <h2>PINを入力</h2>
+      <p><strong id="pin-user"></strong> のページを編集するには，4桁のPINを入力してください．</p>
+      <input id="pin-input" name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" required aria-label="PIN">
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="cancel">キャンセル</button>
+        <button type="submit" class="primary">編集を開始</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ユーザーの作成 -->
+  <dialog id="user-dialog">
+    <form>
+      <h2>ユーザーを作成</h2>
+      <label>ユーザーID（英数字，-，_ の1〜32文字．大文字は小文字になります）
+        <input name="userId" type="text" maxlength="32" pattern="[A-Za-z0-9_\-]{1,32}" required autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+      <label>PIN（数字4桁）
+        <input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="new-password">
+      </label>
+      <label>PIN（確認）
+        <input name="pin2" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="new-password">
+      </label>
+      <p class="note">ページは誰でも閲覧できます．PINは編集の際に必要です．PINを忘れると再設定できないため注意してください．</p>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="cancel">キャンセル</button>
+        <button type="submit" class="primary">作成</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ボックスの編集 -->
+  <dialog id="box-dialog" class="wide">
+    <form>
+      <h2 id="box-title"></h2>
+      <p class="note">見出しと本文には Markdown（<code>**太字**</code>，<code>[リンク](URL)</code>，箇条書き等）と TeX の数式（<code>$...$</code>，<code>$$...$$</code>）を使えます．<code>\$</code> でドル記号になります．</p>
+      <label><span>見出し（必須，1行）</span>
+        <input name="boxTitle" type="text" maxlength="200" autocomplete="off">
+      </label>
+      <label><span>本文（任意．ボックスをクリックすると表示されます）</span>
+        <textarea name="boxBody" rows="6" maxlength="5000"></textarea>
+      </label>
+      <div class="preview-label">プレビュー</div>
+      <div id="box-preview" class="preview" aria-label="プレビュー">
+        <div id="box-preview-title" class="preview-title"></div>
+        <div id="box-preview-body" class="markdown"></div>
+      </div>
+      <div class="row">
+        <label>期日 <input name="deadline" type="date"></label>
+        <button id="box-clear-deadline" type="button">期日なし</button>
+        <label class="inline"><input name="done" type="checkbox"> 完了</label>
+      </div>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button id="box-delete" type="submit" class="danger" formnovalidate>削除</button>
+        <span class="spacer"></span>
+        <button type="button" class="cancel">キャンセル</button>
+        <button type="submit" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ボックスの詳細（閲覧時） -->
+  <dialog id="detail-dialog" class="wide">
+    <div class="panel">
+      <div class="detail-head">
+        <span id="detail-kind" class="src"></span>
+        <span id="detail-status" class="status"></span>
+        <span id="detail-deadline"></span>
+      </div>
+      <h2 id="detail-title" class="detail-title"></h2>
+      <div id="detail-body" class="markdown detail-body"></div>
+      <p id="detail-times" class="note"></p>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="cancel">閉じる</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- PINの変更 -->
+  <dialog id="pinchange-dialog">
+    <form>
+      <h2>PINを変更</h2>
+      <label>現在のPIN <input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="current-password"></label>
+      <label>新しいPIN（数字4桁） <input name="newPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="new-password"></label>
+      <label>新しいPIN（確認） <input name="newPin2" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="new-password"></label>
+      <p class="note">変更すると，他のブラウザでの編集中の状態は解除されます．AIに渡した説明文やリンクに含まれる古いPINは使えなくなります．</p>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="cancel">キャンセル</button>
+        <button type="submit" class="primary">変更</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- 変更履歴 -->
+  <dialog id="history-dialog" class="wide">
+    <div class="panel">
+      <h2>変更履歴</h2>
+      <div class="history-layout">
+        <ul id="history-list"></ul>
+        <div id="history-preview" class="history-preview"></div>
+      </div>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="cancel">閉じる</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- AIへの依頼 -->
+  <dialog id="ai-dialog" class="wide">
+    <div class="panel">
+      <h2>AIに編集を依頼</h2>
+      <ol class="steps">
+        <li>PINを入力する（AIが作るリンクに含まれます．入力しない場合はAIがPINを尋ねます）．</li>
+        <li>下のどちらかをコピーして Claude，Gemini，ChatGPT 等のチャットに貼り付け，依頼内容を書く．</li>
+        <li>AIが提示したリンクをクリックすると，ボードに反映されます（画面の「元に戻す」や「履歴」で戻せます）．</li>
+      </ol>
+      <label class="inline-label">PIN <input id="ai-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+
+      <section class="ai-section">
+        <div class="ai-section-head">
+          <h3>短い依頼文 <span class="note">AIがURLを読み込める場合</span></h3>
+          <button id="ai-copy-short" type="button" class="primary">短い依頼文をコピー</button>
+        </div>
+        <p id="ai-local-warning" class="warning" hidden>ローカル環境で開いているため，AIはこのURLを読み込めません．公開後に利用できます．</p>
+        <textarea id="ai-short" readonly rows="5" aria-label="AIへの短い依頼文"></textarea>
+      </section>
+
+      <section class="ai-section">
+        <div class="ai-section-head">
+          <h3>説明文全体 <span class="note">AIがURLを読み込めない場合</span></h3>
+          <button id="ai-copy" type="button">説明文全体をコピー</button>
+        </div>
+        <textarea id="ai-text" readonly rows="9" aria-label="AIへの説明文"></textarea>
+      </section>
+
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="cancel">閉じる</button>
+      </div>
+    </div>
+  </dialog>
+  <!-- ユーザーの管理（管理者のみ） -->
+  <dialog id="admin-dialog">
+    <div class="panel">
+      <h2>ユーザーの管理</h2>
+      <p class="note">ユーザーを削除すると，そのボードと変更履歴も削除され，元に戻せません．削除の前にボードのJSONを自動で保存します．管理者は削除できません．</p>
+      <table class="admin-table">
+        <thead><tr><th>ユーザーID</th><th>作成日時</th><th></th></tr></thead>
+        <tbody id="admin-users"></tbody>
+      </table>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="cancel">閉じる</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

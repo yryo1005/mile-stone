@@ -1,0 +1,22 @@
+# mile-stone のAPI（Cloudflare Workers）の設定
+name = "mile-stone-api"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mile-stone"
+# `wrangler d1 create mile-stone` で発行された本番のD1のID（公開されても問題ない）
+database_id = "d9d84ffc-1974-4ee1-8cc4-ef6bd4ddf3c8"
+migrations_dir = "migrations"
+
+[vars]
+# 公開環境の設定．ローカルの開発（wrangler dev）では worker/.dev.vars の値で上書きされる
+# CORSで許可するオリジン（カンマ区切り）．"*" は全て許可する
+ALLOWED_ORIGINS = "https://yryo1005.github.io"
+# 1つのIPアドレスから1時間に作成できるユーザー数
+MAX_CREATE_PER_HOUR = "10"
+# リンクを開いた後に移動するボードの画面のURL（GitHub Pages）
+FRONTEND_URL = "https://yryo1005.github.io/mile-stone/"
+# リンクの有効期間（日）．リンクに含まれる版（base）の保存からこの日数を過ぎたリンクは適用しない
+LINK_MAX_AGE_DAYS = "7"
