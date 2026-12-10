@@ -16,18 +16,28 @@
   <header class="topbar">
     <h1><a href="./">mile-stone</a></h1>
     <select id="user-select" aria-label="ユーザー"></select>
-    <button id="new-user-btn" type="button">＋ ユーザー</button>
+    <button id="new-user-btn" type="button" title="新しいユーザーを作成">＋<span class="label"> ユーザー</span></button>
     <span class="spacer"></span>
     <div class="sort-toggle" role="group" aria-label="並び順">
-      <button type="button" data-mode="manual">任意の並び</button>
-      <button type="button" data-mode="deadline">期日が近い順</button>
+      <button type="button" data-mode="manual" title="任意の並び"><span class="long">任意の並び</span><span class="short">任意</span></button>
+      <button type="button" data-mode="deadline" title="期日が近い順"><span class="long">期日が近い順</span><span class="short">期日順</span></button>
     </div>
-    <button id="ai-btn" type="button" title="生成AIに編集を依頼するための説明文をコピー" hidden>AIに依頼</button>
+    <div class="split" id="ai-group" hidden>
+      <button id="ai-btn" type="button" title="生成AIに編集を依頼する">AIに依頼</button>
+      <button id="ai-more-btn" type="button" title="依頼文と説明文全体を表示" aria-label="依頼文と説明文全体を表示">▾</button>
+    </div>
     <button id="history-btn" type="button" title="変更履歴を表示して過去の版に戻す" hidden>履歴</button>
-    <button id="export-btn" type="button" title="ボードをJSONで保存" hidden>JSON</button>
     <span id="save-status" aria-live="polite"></span>
-    <button id="admin-btn" type="button" title="ユーザーの管理（管理者のみ）" hidden>管理</button>
-    <button id="pin-change-btn" type="button" title="PINを変更する" hidden>PIN変更</button>
+    <div class="menu-wrap">
+      <button id="menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu" title="その他の操作">⋯</button>
+      <div id="menu" class="menu" role="menu" hidden>
+        <button id="edit-link-btn" type="button" role="menuitem" hidden>編集用リンクをコピー</button>
+        <button id="export-btn" type="button" role="menuitem" hidden>JSONで保存</button>
+        <button id="pin-change-btn" type="button" role="menuitem" hidden>PINを変更</button>
+        <button id="admin-btn" type="button" role="menuitem" hidden>ユーザーの管理</button>
+        <p class="menu-empty">操作はありません</p>
+      </div>
+    </div>
     <button id="lock-btn" type="button" hidden></button>
   </header>
 

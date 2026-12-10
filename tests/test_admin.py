@@ -4,7 +4,7 @@ import pytest
 from playwright.sync_api import expect, sync_playwright
 
 from conftest import call, unique_user
-from test_frontend import open_user, unlock
+from test_frontend import open_menu, open_user, unlock
 
 
 def create(api_base: str, pin: str = "1234") -> tuple[str, str]:
@@ -127,6 +127,7 @@ def test_admin_dialog_deletes_user_with_backup(page, api_base, web_base, admin):
     open_user(page, web_base, api_base, admin_id)
     expect(page.locator("#admin-btn")).to_be_hidden()
     unlock(page, pin="3333")
+    open_menu(page)
     page.click("#admin-btn")
     row = page.locator(f"#admin-users tr[data-user-id='{user}']")
     expect(page.locator(f"#admin-users tr[data-user-id='{admin_id}'] button")).to_be_disabled()
@@ -146,4 +147,6 @@ def test_admin_button_hidden_for_normal_user(page, api_base, web_base):
     user, _ = create(api_base)
     open_user(page, web_base, api_base, user)
     unlock(page)
+    open_menu(page)
+    expect(page.locator("#pin-change-btn")).to_be_visible()
     expect(page.locator("#admin-btn")).to_be_hidden()

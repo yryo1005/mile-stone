@@ -5,7 +5,7 @@ import re
 from playwright.sync_api import expect
 
 from conftest import call
-from test_frontend import box, browser, open_user, page, seed_user, unlock, wait_saved  # noqa: F401
+from test_frontend import box, browser, open_menu, open_user, page, seed_user, unlock, wait_saved  # noqa: F401
 
 
 def test_markdown_title_and_detail_dialog(page, web_base, api_base):
@@ -73,6 +73,7 @@ def test_change_pin_from_ui(page, web_base, api_base):
     open_user(page, web_base, api_base, user)
     expect(page.locator("#pin-change-btn")).to_be_hidden()
     unlock(page, "1111")
+    open_menu(page)
     page.click("#pin-change-btn")
     dialog = page.locator("#pinchange-dialog")
     dialog.locator("[name=pin]").fill("1111")

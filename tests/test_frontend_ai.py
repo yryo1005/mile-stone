@@ -1,11 +1,13 @@
 """生成AI向けの機能（リンク，変更履歴，自動反映，説明文）の画面のテスト．"""
 
 
+import re
+
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
 from conftest import call, link_query, unique_user
-from test_frontend import column_texts, open_user, unlock
+from test_frontend import column_texts, open_menu, open_user, unlock
 
 
 @pytest.fixture(scope="module")
@@ -174,3 +176,108 @@ def test_ai_dialog_short_request(page, api_base, web_base):
     expect(page.locator("#ai-copy-short")).to_have_text("短い依頼文をコピー", timeout=3000)
     res = page.request.get(url)
     assert res.ok and "mile-stone の編集方法" in res.text()
+
+
+def test_ai_one_click_copy_when_editing(page, api_base, web_base):
+    """編集中は「AIに依頼」の1回のクリックでPIN入りの短い依頼文がコピーされ，ロックするとダイアログに戻る．"""
+    user = create_with_tasks(api_base, ["論文"])
+    open_user(page, web_base, api_base, user)
+    unlock(page)
+    expect(page.locator("#ai-btn")).to_contain_text("📋")
+    page.click("#ai-btn")
+    expect(page.locator("#banner")).to_contain_text("依頼文をコピーしました")
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert f"/api/v1/help?u={user}" in copied and "PIN: 1234" in copied
+    expect(page.locator("#ai-dialog")).to_be_hidden()
+    page.click("#banner-undo")
+    expect(page.locator("#ai-dialog")).to_be_visible()
+    expect(page.locator("#ai-pin")).to_have_value("1234")
+    page.keyboard.press("Escape")
+    page.click("#lock-btn")
+    expect(page.locator("#ai-btn")).not_to_contain_text("📋")
+    page.click("#ai-btn")
+    expect(page.locator("#ai-dialog")).to_be_visible()
+    expect(page.locator("#ai-pin")).to_have_value("")
+
+
+def test_ai_more_button_opens_dialog(page, api_base, web_base):
+    """編集中でも「▾」ボタンで依頼文と説明文全体のダイアログを開ける．"""
+    user = create_with_tasks(api_base, ["論文"])
+    open_user(page, web_base, api_base, user)
+    unlock(page)
+    page.click("#ai-more-btn")
+    expect(page.locator("#ai-dialog")).to_be_visible()
+    expect(page.locator("#ai-short")).to_have_value(re.compile("PIN: 1234"))
+
+
+def test_pin_link_starts_editing(page, api_base, web_base):
+    """ユーザーIDとPINを含むリンクを開くと最初から編集中になり，PINはURLから取り除かれる．"""
+    user = create_with_tasks(api_base, ["論文"])
+    page.goto(f"{web_base}/?api={api_base}&u={user}#pin=1234")
+    expect(page.locator("#lock-btn")).to_contain_text("編集中")
+    expect(page.locator(".task-gutter").first).to_be_visible()
+    assert "pin" not in page.url
+    page.click("#ai-btn")
+    assert "PIN: 1234" in page.evaluate("navigator.clipboard.readText()")
+
+
+def test_pin_link_on_open_page(page, api_base, web_base):
+    """開いているページで同じユーザーの編集用リンクを開く（フラグメントのみが変わる）場合も編集中になる．"""
+    user = create_with_tasks(api_base, ["論文"])
+    open_user(page, web_base, api_base, user)
+    expect(page.locator("#lock-btn")).to_contain_text("編集する")
+    page.goto(f"{web_base}/?api={api_base}&u={user}#pin=1234")
+    expect(page.locator("#lock-btn")).to_contain_text("編集中")
+    assert "pin" not in page.url
+
+
+def test_pin_link_with_wrong_pin(page, api_base, web_base):
+    """誤ったPINのリンクでは編集中にならず，理由が表示される．"""
+    user = create_with_tasks(api_base, ["論文"])
+    page.goto(f"{web_base}/?api={api_base}&u={user}#pin=0000")
+    expect(page.locator("#banner")).to_contain_text("PINが違います")
+    expect(page.locator("#lock-btn")).to_contain_text("編集する")
+    assert "pin" not in page.url
+
+
+def test_copy_edit_link(page, api_base, web_base, browser):
+    """編集中は「その他」のメニューから編集用リンクをコピーでき，そのリンクを別のブラウザで開くと編集中になる．"""
+    user = create_with_tasks(api_base, ["論文"])
+    open_user(page, web_base, api_base, user)
+    open_menu(page)
+    expect(page.locator("#edit-link-btn")).to_be_hidden()
+    page.keyboard.press("Escape")
+    unlock(page)
+    open_menu(page)
+    page.click("#edit-link-btn")
+    expect(page.locator("#menu")).to_be_hidden()
+    url = page.evaluate("navigator.clipboard.readText()")
+    assert url.endswith("#pin=1234") and f"u={user}" in url
+    other = browser.new_context().new_page()
+    other.goto(url)
+    expect(other.locator("#lock-btn")).to_contain_text("編集中")
+    other.context.close()
+
+
+def test_link_session_without_pin_opens_dialog(page, api_base, web_base):
+    """AIのリンクから移動してきた場合はPINが分からないため，「AIに依頼」はダイアログを開く．"""
+    user = create_with_tasks(api_base, ["論文"])
+    page.goto(link_url(api_base, user, pin="1234", n="np1", op="add_task", title="B"))
+    expect(page.locator("#lock-btn")).to_contain_text("編集中")
+    page.click("#ai-btn")
+    expect(page.locator("#ai-dialog")).to_be_visible()
+    expect(page.locator("#ai-pin")).to_have_value("")
+
+
+def test_new_user_banner_offers_edit_link(page, api_base, web_base):
+    """ユーザーを作成すると，編集用リンクをコピーするボタン付きのお知らせが表示される．"""
+    user = unique_user()
+    open_user(page, web_base, api_base)
+    page.click("#welcome-create")
+    page.fill("#user-dialog [name=userId]", user)
+    page.fill("#user-dialog [name=pin]", "4321")
+    page.fill("#user-dialog [name=pin2]", "4321")
+    page.click("#user-dialog button[type=submit]")
+    expect(page.locator("#banner")).to_contain_text("ボードを作成しました")
+    page.click("#banner-undo")
+    assert page.evaluate("navigator.clipboard.readText()").endswith(f"u={user}#pin=4321")

@@ -44,8 +44,10 @@ export function deadlineBadge(deadline, done) {
   let state = "";
   if (!done && days < 0) state = " overdue";
   else if (!done && days <= SOON_DAYS) state = " soon";
+  // 日付と残り日数をそれぞれ折り返さない単位とし，幅が狭い場合も「あと62／日」のように途中で改行されないようにする
   const badge = el("div", `deadline${state}`);
-  badge.textContent = done ? `締切 ${date}` : `締切 ${date}（${rel}）`;
+  badge.append(Object.assign(el("span", "date"), { textContent: `締切 ${date}` }));
+  if (!done) badge.append(Object.assign(el("span", "rel"), { textContent: `（${rel}）` }));
   return badge;
 }
 

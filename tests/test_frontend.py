@@ -101,6 +101,16 @@ def unlock(page: Page, pin: str = "1234") -> None:
     expect(page.locator("#lock-btn")).to_contain_text("編集中")
 
 
+def open_menu(page: Page) -> None:
+    """ヘッダーの「その他」のメニューを開く．
+
+    Args:
+        page (Page): ページ．
+    """
+    page.click("#menu-btn")
+    expect(page.locator("#menu")).to_be_visible()
+
+
 def column_texts(page: Page, group: str) -> list[str]:
     """列群に表示されているタスクのテキストを取得する．
 

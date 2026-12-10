@@ -141,6 +141,26 @@ PIN: ${pinText}
 }
 
 /**
+ * テキストをクリップボードにコピーする．Clipboard API が使えない場合は一時的なテキストエリアを用いる．
+ *
+ * @param {string} text - コピーするテキスト．
+ * @returns {Promise<void>}
+ */
+export async function copyToClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = Object.assign(document.createElement("textarea"), { value: text });
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+  }
+}
+
+/**
  * テキストをクリップボードにコピーし，ボタンの表示を一時的に「コピーしました」に変える．
  *
  * @param {HTMLTextAreaElement} textArea - コピーするテキストを持つ要素．
@@ -148,12 +168,7 @@ PIN: ${pinText}
  * @returns {Promise<void>}
  */
 async function copyText(textArea, button) {
-  try {
-    await navigator.clipboard.writeText(textArea.value);
-  } catch {
-    textArea.select();
-    document.execCommand("copy");
-  }
+  await copyToClipboard(textArea.value);
   const label = button.dataset.label || (button.dataset.label = button.textContent);
   button.textContent = "コピーしました";
   setTimeout(() => (button.textContent = label), 1500);
@@ -167,9 +182,10 @@ async function copyText(textArea, button) {
  * @param {() => Promise<string>} opts.loadText - 説明文全体を取得する処理．
  * @param {string} opts.helpUrl - 説明文のURL．
  * @param {boolean} opts.isLocal - ローカル環境で開いているか（AIがURLを読み込めない旨を表示する）．
+ * @param {string} [opts.pin=""] - あらかじめ入力しておくPIN（編集中に分かっている場合）．
  * @returns {Promise<void>} ダイアログが閉じられたときに解決する．
  */
-export async function openAiDialog({ loadText, helpUrl, isLocal }) {
+export async function openAiDialog({ loadText, helpUrl, isLocal, pin = "" }) {
   const dialog = $("ai-dialog");
   const pinInput = $("ai-pin");
   const shortArea = $("ai-short");
@@ -185,7 +201,7 @@ export async function openAiDialog({ loadText, helpUrl, isLocal }) {
   };
   const copyShort = () => copyText(shortArea, copyShortBtn);
   const copyFull = () => copyText(textArea, copyBtn);
-  pinInput.value = "";
+  pinInput.value = pin;
   textArea.value = "読み込み中…";
   error.textContent = "";
   $("ai-local-warning").hidden = !isLocal;
@@ -312,19 +328,22 @@ function formatDate(ms) {
  * 画面上部にお知らせの帯を表示する．
  *
  * @param {string} text - 表示する文言．
- * @param {{kind?: string, undo?: () => void}} [opts={}] - 表示の種類（"ok"，"error"，"info"）と，元に戻す処理．
+ * @param {{kind?: string, undo?: () => void, action?: {label: string, run: () => void}}} [opts={}]
+ *   表示の種類（"ok"，"error"，"info"），「元に戻す」の処理，または任意のボタンの表示名と処理．
  * @returns {void}
  */
 export function showBanner(text, opts = {}) {
   const banner = $("banner");
   banner.className = `banner ${opts.kind || "info"}`;
   $("banner-text").textContent = text;
-  const undo = $("banner-undo");
-  undo.hidden = !opts.undo;
-  undo.onclick = opts.undo
+  const action = opts.undo ? { label: "元に戻す", run: opts.undo } : opts.action;
+  const button = $("banner-undo");
+  button.hidden = !action;
+  button.textContent = action?.label || "";
+  button.onclick = action
     ? () => {
         hideBanner();
-        opts.undo();
+        action.run();
       }
     : null;
   $("banner-close").onclick = hideBanner;

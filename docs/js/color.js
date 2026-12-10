@@ -28,7 +28,7 @@ export function columnHue(column) {
  */
 export function taskColor(column, done) {
   const h = columnHue(column).toFixed(1);
-  return done ? `hsl(${h} 14% 82%)` : `hsl(${h} 48% 70%)`;
+  return done ? `hsl(${h} 14% 84%)` : `hsl(${h} 50% 76%)`;
 }
 
 /**

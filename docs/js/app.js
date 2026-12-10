@@ -4,7 +4,7 @@
 import * as api from "./api.js";
 import { openBoxDialog, openNewUserDialog, openPinChangeDialog, openPinDialog } from "./dialogs.js";
 import * as model from "./model.js";
-import { hideBanner, openAdminDialog, openAiDialog, openDetailDialog, openHistoryDialog, showBanner } from "./panels.js";
+import { buildShortRequest, copyToClipboard, hideBanner, openAdminDialog, openAiDialog, openDetailDialog, openHistoryDialog, showBanner } from "./panels.js";
 import { escapeHtml } from "./tex.js";
 import { renderBoard } from "./view.js";
 
@@ -47,14 +47,27 @@ function getToken(userId) {
 }
 
 /**
- * 編集用トークンを sessionStorage に保存する．
+ * 編集用トークンを sessionStorage に保存する．PINが分かっている場合は，AIへの依頼文や編集用リンクに用いるため同じ有効期限で保存する．
+ * sessionStorage はタブを閉じると消え，ロックした場合も削除する．
  *
  * @param {string} userId - ユーザーID．
  * @param {{token: string, expiresAt: number}} session - APIが発行したトークンと有効期限．
+ * @param {string|null} [pin=null] - 編集を開始したPIN．分からない場合（リンクから移動してきた場合等）は null．
  * @returns {void}
  */
-function setToken(userId, session) {
-  sessionStorage.setItem(`ms_token:${userId}`, JSON.stringify({ token: session.token, expiresAt: session.expiresAt }));
+function setToken(userId, session, pin = null) {
+  sessionStorage.setItem(`ms_token:${userId}`, JSON.stringify({ token: session.token, expiresAt: session.expiresAt, pin }));
+}
+
+/**
+ * 編集中のPINを取得する．
+ *
+ * @param {string} userId - ユーザーID．
+ * @returns {string|null} 有効な編集用トークンと共に保存されたPIN．無い場合は null．
+ */
+function getPin(userId) {
+  if (!getToken(userId)) return null;
+  return JSON.parse(sessionStorage.getItem(`ms_token:${userId}`)).pin || null;
 }
 
 /**
@@ -113,12 +126,19 @@ function render() {
   lock.textContent = editable ? "🔓 編集中" : "🔒 編集する";
   lock.title = editable ? "クリックするとロックします（編集できない状態に戻ります）" : "PINを入力して編集します";
   lock.classList.toggle("unlocked", editable);
+  const pin = editable ? getPin(state.userId) : null;
   $("admin-btn").hidden = !(editable && isAdminUser(state.userId));
   $("pin-change-btn").hidden = !editable;
+  $("edit-link-btn").hidden = !pin;
+  document.querySelector(".sort-toggle").hidden = !state.userId;
   for (const btn of document.querySelectorAll(".sort-toggle button")) btn.classList.toggle("active", btn.dataset.mode === state.mode);
   $("export-btn").hidden = !state.board;
   $("history-btn").hidden = !state.board;
-  $("ai-btn").hidden = !state.board;
+  $("ai-group").hidden = !state.board;
+  const ai = $("ai-btn");
+  ai.textContent = pin ? "📋 AIに依頼" : "AIに依頼";
+  ai.title = pin ? "AIへの依頼文（PIN入り）をコピーします．AIのチャットに貼り付け，続けて依頼を書いてください" : "生成AIに編集を依頼するための依頼文と説明文を表示します";
+  $("menu-btn").hidden = !state.userId;
   $("hint").textContent =
     editable && state.mode === model.SORT_DEADLINE ? "期日が近い順の表示中はドラッグで並べ替えできません．「任意の並び」に切り替えてください．" : "";
 
@@ -134,13 +154,21 @@ function render() {
  */
 async function renderWelcome() {
   const root = $("board-root");
-  root.innerHTML = '<div class="welcome"><h2>ユーザーを選択してください</h2><ul id="welcome-list"></ul></div>';
+  root.innerHTML = `<div class="welcome">
+    <p class="lead">タスクとマイルストーンを並べて進捗を管理するボードです．ボードは誰でも閲覧でき，編集にはユーザーごとのPINが必要です．</p>
+    <button id="welcome-create" type="button" class="primary">＋ 自分のボードを作る</button>
+    <h2>ボードを見る</h2>
+    <ul id="welcome-list" class="user-chips"></ul>
+  </div>`;
+  $("welcome-create").addEventListener("click", createUserFlow);
   const users = await api.listUsers().catch(() => []);
   const list = $("welcome-list");
-  if (users.length === 0) list.outerHTML = "<p>ユーザーがまだいません．右上の「＋ ユーザー」から作成してください．</p>";
+  if (users.length === 0) list.outerHTML = "<p>ボードはまだありません．</p>";
+  const apiOverride = new URLSearchParams(location.search).get("api");
   for (const u of users) {
+    const params = new URLSearchParams(apiOverride ? { api: apiOverride, u: u.userId } : { u: u.userId });
     const li = document.createElement("li");
-    li.innerHTML = `<a href="?u=${encodeURIComponent(u.userId)}">${escapeHtml(u.userId)}</a>`;
+    li.innerHTML = `<a href="?${escapeHtml(params.toString())}">${escapeHtml(u.userId)}</a>`;
     list.append(li);
   }
 }
@@ -338,6 +366,93 @@ function takeLinkResult(userId) {
 }
 
 /**
+ * ユーザーIDとPINを含むリンク（?u=<ユーザーID>#pin=<PIN>）から開いた場合に，PINを照合して編集可能にする．
+ * PINはフラグメントで渡されるためサーバーには送信されず，読み取った後はURLから取り除く．
+ *
+ * @param {string|null} userId - URLのユーザーID．
+ * @returns {Promise<void>}
+ */
+async function takePinLink(userId) {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const pin = h.get("pin");
+  if (pin === null) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (!userId) return;
+  try {
+    setToken(userId, await api.authenticate(userId, pin), pin);
+  } catch (e) {
+    const reason = e.status === 401 ? `PINが違います（残り${e.body.remaining}回でロックされます）` : e.message;
+    showBanner(`編集用リンクのPINで編集を開始できませんでした：${reason}`, { kind: "error" });
+  }
+}
+
+/**
+ * 編集用リンク（ユーザーIDとPINを含むURL）を生成する．
+ *
+ * @param {string} userId - ユーザーID．
+ * @param {string} pin - PIN．
+ * @returns {string} このページを開くと最初から編集中になるURL．
+ */
+function editLinkUrl(userId, pin) {
+  const url = new URL(location.pathname, location.origin);
+  const apiOverride = new URLSearchParams(location.search).get("api");
+  if (apiOverride) url.searchParams.set("api", apiOverride);
+  url.searchParams.set("u", userId);
+  url.hash = `pin=${pin}`;
+  return url.toString();
+}
+
+/**
+ * 編集用リンクをクリップボードにコピーする．PINが分からない場合は何もしない．
+ *
+ * @returns {Promise<void>}
+ */
+async function copyEditLink() {
+  const pin = getPin(state.userId);
+  if (!pin) return;
+  await copyToClipboard(editLinkUrl(state.userId, pin));
+  showBanner("編集用リンクをコピーしました．開くと最初から編集中になります．PINを含むため，他の人には渡さないでください．", { kind: "ok" });
+}
+
+/**
+ * AIへの依頼のダイアログを開く．
+ *
+ * @returns {Promise<void>}
+ */
+function openAi() {
+  const url = api.helpUrl(state.userId);
+  const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+  return openAiDialog({ loadText: () => api.fetchHelp(state.userId), helpUrl: url, isLocal, pin: getPin(state.userId) || "" });
+}
+
+/**
+ * 「AIに依頼」ボタンの処理．編集中でPINが分かっている場合は，PINを埋め込んだ短い依頼文を1回のクリックでコピーする．
+ * それ以外の場合は，PINを入力できるダイアログを開く．
+ *
+ * @returns {Promise<void>}
+ */
+async function aiQuickCopy() {
+  const pin = isEditable() ? getPin(state.userId) : null;
+  if (!pin) return openAi();
+  await copyToClipboard(buildShortRequest(api.helpUrl(state.userId), pin));
+  showBanner("AIへの依頼文をコピーしました．AIのチャットに貼り付け，「依頼：」の後に頼みたいことを書いてください．", {
+    kind: "ok",
+    action: { label: "説明文全体を表示", run: openAi },
+  });
+}
+
+/**
+ * 「その他」のメニューを開閉する．
+ *
+ * @param {boolean} open - 開く場合は true．
+ * @returns {void}
+ */
+function toggleMenu(open) {
+  $("menu").hidden = !open;
+  $("menu-btn").setAttribute("aria-expanded", String(open));
+}
+
+/**
  * リンクの結果をお知らせの帯に表示する．反映した場合は「元に戻す」ボタンを付ける．
  *
  * @param {object} r - takeLinkResult の戻り値．
@@ -371,7 +486,7 @@ async function unlock() {
   const userId = state.userId;
   const ok = await openPinDialog(userId, async (pin) => {
     try {
-      setToken(userId, await api.authenticate(userId, pin));
+      setToken(userId, await api.authenticate(userId, pin), pin);
       return null;
     } catch (e) {
       if (e.status === 401) return `PINが違います（残り${e.body.remaining}回でロックされます）`;
@@ -536,7 +651,7 @@ async function changePinFlow() {
   const userId = state.userId;
   const ok = await openPinChangeDialog(async (pin, newPin) => {
     try {
-      setToken(userId, await api.changePin(userId, pin, newPin));
+      setToken(userId, await api.changePin(userId, pin, newPin), newPin);
       return null;
     } catch (e) {
       if (e.status === 401) return `現在のPINが違います（残り${e.body.remaining}回でロックされます）`;
@@ -556,7 +671,7 @@ async function changePinFlow() {
 async function createUserFlow() {
   const userId = await openNewUserDialog(async (id, pin) => {
     try {
-      setToken(id, await api.createUser(id, pin));
+      setToken(id, await api.createUser(id, pin), pin);
       return null;
     } catch (e) {
       return e.message;
@@ -565,6 +680,10 @@ async function createUserFlow() {
   if (!userId) return;
   await refreshUserSelect();
   await navigate(userId);
+  showBanner("ボードを作成しました．編集用リンクをブックマークしておくと，次回からPINを入力せずに編集を始められます（「⋯」メニューからもコピーできます）．", {
+    kind: "ok",
+    action: { label: "編集用リンクをコピー", run: copyEditLink },
+  });
 }
 
 /**
@@ -597,11 +716,22 @@ async function main() {
       remove: removeUser,
     }),
   );
-  $("ai-btn").addEventListener("click", () => {
-    const url = api.helpUrl(state.userId);
-    const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
-    openAiDialog({ loadText: () => api.fetchHelp(state.userId), helpUrl: url, isLocal });
+  $("ai-btn").addEventListener("click", aiQuickCopy);
+  $("ai-more-btn").addEventListener("click", openAi);
+  $("menu-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleMenu($("menu").hidden);
   });
+  $("menu").addEventListener("click", (e) => {
+    if (e.target.closest("button")) toggleMenu(false);
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".menu-wrap")) toggleMenu(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") toggleMenu(false);
+  });
+  $("edit-link-btn").addEventListener("click", copyEditLink);
   $("lock-btn").addEventListener("click", async () => {
     if (isEditable()) {
       await flushSave();
@@ -619,12 +749,19 @@ async function main() {
     });
   }
   window.addEventListener("popstate", () => loadUser(urlUserId()));
+  // 開いているページと同じURLの編集用リンクを開くとフラグメントのみが変わり再読み込みされないため，ここでも読み取る
+  window.addEventListener("hashchange", async () => {
+    if (!new URLSearchParams(location.hash.slice(1)).has("pin")) return;
+    await takePinLink(state.userId);
+    render();
+  });
   window.addEventListener("beforeunload", (e) => {
     if (state.dirty || state.saving) e.preventDefault();
   });
 
   const userId = urlUserId();
   const linkResult = takeLinkResult(userId);
+  await takePinLink(userId);
   await refreshUserSelect();
   await loadUser(userId);
   if (linkResult) showLinkResult(linkResult);
