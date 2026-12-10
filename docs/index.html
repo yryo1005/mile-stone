@@ -91,21 +91,28 @@
     <form>
       <h2 id="box-title"></h2>
       <p class="note">見出しと本文には Markdown（<code>**太字**</code>，<code>[リンク](URL)</code>，箇条書き等）と TeX の数式（<code>$...$</code>，<code>$$...$$</code>）を使えます．<code>\$</code> でドル記号になります．</p>
-      <label><span>見出し（必須，1行）</span>
-        <input name="boxTitle" type="text" maxlength="200" autocomplete="off">
-      </label>
-      <label><span>本文（任意．ボックスをクリックすると表示されます）</span>
-        <textarea name="boxBody" rows="6" maxlength="5000"></textarea>
-      </label>
-      <div class="preview-label">プレビュー</div>
-      <div id="box-preview" class="preview" aria-label="プレビュー">
-        <div id="box-preview-title" class="preview-title"></div>
-        <div id="box-preview-body" class="markdown"></div>
-      </div>
-      <div class="row">
-        <label>期日 <input name="deadline" type="date"></label>
-        <button id="box-clear-deadline" type="button">期日なし</button>
-        <label class="inline"><input name="done" type="checkbox"> 完了</label>
+      <!-- 幅の広い画面では左にエディタ，右にプレビューを置く（狭い画面では縦に並べる） -->
+      <div class="edit-split">
+        <div class="editor-pane">
+          <label><span>見出し（必須，1行）</span>
+            <input name="boxTitle" type="text" maxlength="200" autocomplete="off">
+          </label>
+          <label class="grow"><span>本文（任意．ボックスをクリックすると表示されます）</span>
+            <textarea name="boxBody" rows="6" maxlength="5000"></textarea>
+          </label>
+          <div class="row">
+            <label>期日 <input name="deadline" type="date"></label>
+            <button id="box-clear-deadline" type="button">期日なし</button>
+            <label class="inline"><input name="done" type="checkbox"> 完了</label>
+          </div>
+        </div>
+        <div class="preview-pane">
+          <div class="preview-label">プレビュー</div>
+          <div id="box-preview" class="preview" aria-label="プレビュー">
+            <div id="box-preview-title" class="preview-title"></div>
+            <div id="box-preview-body" class="markdown"></div>
+          </div>
+        </div>
       </div>
       <p class="error" role="alert"></p>
       <div class="actions">

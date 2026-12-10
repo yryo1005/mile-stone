@@ -238,9 +238,25 @@ dialog.wide { width: min(1100px, 96vw); }
 .box .title code { font-size: .9em; background: rgba(255,255,255,.55); padding: 0 3px; border-radius: 3px; }
 .body-mark { position: absolute; right: 9px; top: 7px; font-size: 1rem; color: rgba(0,0,0,.6); line-height: 1; }
 .box.done .body-mark { color: rgba(0,0,0,.4); }
-.preview-label { font-size: .8rem; color: var(--muted); margin-bottom: -6px; }
+.preview-label { font-size: .85rem; color: var(--muted); }
 .preview { text-align: left; }
-.preview-title { font-weight: 700; text-align: center; margin-bottom: 4px; }
+/* プレビューの見出しはボックスの見た目に，本文は詳細表示に近い形で表示する */
+.preview-title {
+  font-weight: 700; text-align: center; font-size: 1.05rem;
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; background: #f4f8fc;
+}
+/* 編集のダイアログ：左にエディタ，右にプレビュー */
+.edit-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.editor-pane, .preview-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.preview-pane { gap: 4px; }
+.editor-pane .grow { flex: 1; }
+.editor-pane textarea { flex: 1; min-height: 300px; line-height: 1.5; }
+.preview-pane .preview { flex: 1; min-height: 300px; max-height: 62vh; overflow: auto; border-style: solid; border-color: #d0d7de; padding: 12px; }
+@media (max-width: 759px) {
+  .edit-split { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .editor-pane textarea { min-height: 140px; }
+  .preview-pane .preview { min-height: 48px; max-height: none; }
+}
 .markdown { overflow-wrap: anywhere; line-height: 1.6; }
 .markdown > :first-child { margin-top: 0; }
 .markdown > :last-child { margin-bottom: 0; }
