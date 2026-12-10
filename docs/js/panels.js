@@ -128,15 +128,16 @@ function historyItem(item, isCurrent, opts, show, dialog, error) {
 /**
  * AIへの短い依頼文を生成する．AIが説明文のURLを読み込み，その内容に従ってリンクを作成することを想定する．
  *
- * @param {string} helpUrl - 説明文のURL（/api/v1/help?u=<ユーザーID>）．
+ * @param {string} helpUrl - 説明文のURL（/help/<ユーザーID>）．
  * @param {string} pin - PIN．4桁の数字でない場合は記入欄とする．
  * @returns {string} チャットに貼り付ける依頼文．
  */
 export function buildShortRequest(helpUrl, pin) {
   const pinText = /^[0-9]{4}$/.test(pin) ? pin : "（ここにPINを記入）";
-  return `次の説明を読んで，mile-stone のボードを編集するリンクを作ってください．
+  return `次のURLの説明（現在のボードを含むテキスト）を取得して読み，mile-stone のボードを編集するリンクを作ってください．
 ${helpUrl}
 PIN: ${pinText}
+最初に，読み込んだボードの version とタスクの件数を書いてください．URLを取得できなかった場合は，ボードの内容を推測せずにそう伝えてください．
 依頼：`;
 }
 

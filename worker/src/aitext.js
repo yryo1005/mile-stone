@@ -28,6 +28,18 @@ function bodyLines(body, indent) {
 }
 
 /**
+ * ボードの件数の要約を生成する．AIが実際にボードを読み込んだかを利用者が確認するために用いる．
+ *
+ * @param {object} board - ボード．
+ * @returns {string} "タスク N 件（未完了 a 件，完了 b 件），マイルストーン M 件" 形式の文字列．
+ */
+export function boardSummary(board) {
+  const done = board.tasks.filter((t) => t.done).length;
+  const milestones = board.tasks.reduce((n, t) => n + t.milestones.length, 0);
+  return `タスク ${board.tasks.length} 件（未完了 ${board.tasks.length - done} 件，完了 ${done} 件），マイルストーン ${milestones} 件`;
+}
+
+/**
  * ボードを Markdown に変換する．タスクを見出し，マイルストーンを箇条書き，本文を引用とし，各ボックスのIDを併記する．
  *
  * @param {string} userId - ユーザーID．
@@ -36,7 +48,7 @@ function bodyLines(body, indent) {
  * @returns {string} Markdown の文字列．
  */
 export function boardMarkdown(userId, board, version) {
-  const lines = [`# ${userId} のボード（version ${version}）`, ""];
+  const lines = [`# ${userId} のボード（version ${version}）`, "", boardSummary(board), ""];
   if (board.tasks.length === 0) lines.push("（タスクはまだありません）");
   for (const t of board.tasks) {
     lines.push(`## ${boxLine(t)}`, ...bodyLines(t.body, ""));
@@ -57,11 +69,18 @@ export function helpText({ apiOrigin, userId, board, version }) {
   const u = userId || "{USER}";
   const base = board ? String(version) : "{VERSION}";
   const link = `${apiOrigin}/l?u=${encodeURIComponent(u)}&pin={PIN}&base=${base}`;
-  const body = board ? boardMarkdown(u, board, version).replace(/^# .*\n\n/, "").replace(/^## /gm, "### ") : "";
+  const body = board ? boardMarkdown(u, board, version).replace(/^# .*\n\n.*\n\n/, "").replace(/^## /gm, "### ") : "";
   const current = board
-    ? `\n## 現在のボード（version ${version}，各行の末尾の \`...\` はボックスのID，> の行は本文）\n\n${body}`
+    ? `\n## 現在のボード（version ${version}，${boardSummary(board)}．各行の末尾の \`...\` はボックスのID，> の行は本文）\n\n${body}`
     : "";
   return `# mile-stone の編集方法（生成AI向け）
+
+## 最初に守ること
+
+- ボードの内容は，この説明文の「現在のボード」または ${apiOrigin}/md/${u} （Markdown のテキスト）に書かれたものだけを用いる．書かれていないタスクやマイルストーンを推測して答えたり，作ったりしてはならない．
+- この説明文やボードを取得できなかった場合，または内容が途中で切れていた場合は，推測で続けずに「取得できなかった」と利用者に伝え，画面の「AIに依頼 ▾」→「説明文全体をコピー」で貼り付けてもらうよう頼む．
+- 回答の最初に「version ○○ のボードを読みました（タスク ○ 件）」と，読み込んだ版と件数を書く．利用者はこれで正しく読み込めたかを確認する．
+- ボードの最新の内容を読み直す場合は ${apiOrigin}/md/${u} を取得する（JSON の API は使わない）．
 
 mile-stone は進捗管理のボードである．タスク（列の見出し）の下にマイルストーンが並ぶ．
 各ボックスは次の値を持つ．
@@ -129,8 +148,8 @@ ${link}&n={ランダムな値}&ops=<URLエンコードしたJSON>
 ## HTTPを送信できる場合（Claude Code，スクリプト等）
 
 \`\`\`bash
-# ボードの取得（JSON．?format=md でMarkdown）
-curl ${apiOrigin}/api/v1/boards/${u}
+# ボードの取得（Markdown のテキスト．JSON は ${apiOrigin}/api/v1/boards/${u}）
+curl ${apiOrigin}/md/${u}
 # 操作の適用
 curl -X POST ${apiOrigin}/api/v1/boards/${u}/ops -H 'Content-Type: application/json' \\
   -d '{"pin":"{PIN}","ops":[{"op":"update","match":"予稿","done":true}]}'

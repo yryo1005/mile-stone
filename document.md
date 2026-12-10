@@ -155,6 +155,8 @@ D1 のテーブルは以下の6つである．
 
 | メソッドとパス | 認証 | 内容 |
 | :--- | :--- | :--- |
+| `GET /help/<ユーザーID>` | 不要 | 生成AI向けの説明文（`/api/v1/help?u=` と同じ内容）を `text/plain` で返す．画面の短い依頼文はこのURLを用いる |
+| `GET /md/<ユーザーID>` | 不要 | ボードの Markdown（件数の要約とIDを含む）を `text/plain` で返す．`.md` を付けてもよい |
 | `GET /api/v1/help?u=<ユーザーID>` | 不要 | 生成AI向けの説明文（現在のボード，リンクの作り方，操作の一覧）．PINは `{PIN}` で出力される |
 | `GET /api/v1/boards/:userId` | 不要 | ボードの取得．`?format=md` でIDを併記したMarkdown |
 | `POST /api/v1/boards/:userId/ops` | PIN | 操作の配列の適用 `{ pin, ops }`．すべて成功した場合のみ保存する |
@@ -171,6 +173,9 @@ D1 のテーブルは以下の6つである．
 | `DELETE /api/admin/users/:userId` | 管理者の編集用トークン，または本文の `{ adminId, pin }` | ユーザーと，そのボード，変更履歴，編集用トークン，適用済みのリンクの記録を削除する．管理者は削除できない |
 
 `GET /api/users` の各ユーザーには，管理者か否かを表す `isAdmin` が含まれる．
+API のすべての応答には `Cache-Control: no-store` を付け，AIの読み取りの道具やブラウザに古いボードを使い回させない．
+生成AI向けの `/help/<ユーザーID>` と `/md/<ユーザーID>` は，読み取りの道具が JSON や `text/markdown`，クエリを含むURLを扱えない場合に備え，クエリを含まない短いURLで `text/plain` を返す．
+説明文の冒頭には，取得できなかった場合に推測で答えないこと，回答の最初に読み込んだ版と件数を書くことを指示している．
 
 操作（`op`）は `add_task`，`add_milestone`，`update`，`append_body`，`delete`，`move_task`，`move_milestone` の7種類である．
 ボックスの内容は `title`，`body`，`deadline`，`done` で指定する．`append_body` は本文の末尾に改行して追記する．旧形式の `text` はエラーになる．

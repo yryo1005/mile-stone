@@ -311,3 +311,48 @@ def test_link_redirects_browser(api_base, web_base):
     assert frag["linkApplied"] == ["2"] and frag["prev"] == ["1"] and len(frag["token"][0]) == 64
     status, _, location = open_link(link(api_base, user, pin="0000", op="add_task", title="A"), html=True)
     assert status == 303 and "linkError=" in location and "token" not in location
+
+
+def fetch_text(url: str) -> tuple[int, str, dict]:
+    """URLを取得し，本文とヘッダーを返す（エラーの場合も本文を読む）．
+
+    Args:
+        url (str): URL．
+
+    Returns:
+        tuple[int, str, dict]: HTTPステータスコード，本文，ヘッダー．
+    """
+    try:
+        with urllib.request.urlopen(url) as r:
+            return r.status, r.read().decode(), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(), dict(e.headers)
+
+
+def test_ai_text_endpoints(api_base):
+    """AI向けの短いURL（/help/<ID>，/md/<ID>）は text/plain で保存の禁止を指定し，件数の要約を含む．"""
+    user, _ = create(api_base)
+    ops(api_base, user, [{"op": "add_task", "title": "論文", "milestones": [{"title": "調査"}]}, {"op": "add_task", "title": "発表", "done": True}])
+    for path in (f"/help/{user}", f"/md/{user}", f"/md/{user}.md", f"/help/{user.upper()}"):
+        status, text, headers = fetch_text(api_base + path)
+        assert status == 200, path
+        assert headers["Content-Type"] == "text/plain; charset=utf-8" and headers["Cache-Control"] == "no-store"
+        assert "タスク 2 件（未完了 1 件，完了 1 件），マイルストーン 1 件" in text and "論文" in text
+    _, help_text, _ = fetch_text(f"{api_base}/help/{user}")
+    assert "推測" in help_text and f"{api_base}/md/{user}" in help_text and "version 2" in help_text
+    _, md, _ = fetch_text(f"{api_base}/md/{user}")
+    assert md.startswith(f"# {user} のボード（version 2）")
+
+
+def test_ai_text_unknown_user(api_base):
+    """存在しないユーザーの場合は 404 で，推測しないよう促すテキストを返す．"""
+    for path in ("/help/", "/md/"):
+        status, text, headers = fetch_text(f"{api_base}{path}{unique_user()}")
+        assert status == 404 and "推測せず" in text and headers["Content-Type"].startswith("text/plain")
+
+
+def test_json_responses_are_not_cached(api_base):
+    """JSON の応答にも保存の禁止が指定される．"""
+    user, _ = create(api_base)
+    _, _, headers = fetch_text(f"{api_base}/api/v1/boards/{user}")
+    assert headers["Cache-Control"] == "no-store"

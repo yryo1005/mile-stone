@@ -196,6 +196,13 @@ async function route(request, env) {
   if (pathname === "/api/users" && method === "GET") return listUsers(env);
   if (pathname === "/api/users" && method === "POST") return createUser(request, env);
   if (pathname === "/api/auth" && method === "POST") return authenticate(request, env);
+  // 生成AI向けの短いURL（クエリを含まず，text/plain で返す）
+  const aiMatch = /^\/(help|md)\/([^/]+?)(?:\.md)?\/?$/.exec(pathname);
+  if (aiMatch && method === "GET") {
+    const userId = normalizeUserId(decodeURIComponent(aiMatch[2]));
+    if (!userId) return fail(400, "ユーザーIDが不正です");
+    return aiMatch[1] === "help" ? v1.getHelpText(env, new URL(request.url).origin, userId) : v1.getBoardText(env, userId);
+  }
   const pinMatch = /^\/api\/users\/([^/]+)\/pin$/.exec(pathname);
   if (pinMatch && method === "POST") {
     const userId = normalizeUserId(decodeURIComponent(pinMatch[1]));

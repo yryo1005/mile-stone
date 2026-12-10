@@ -164,7 +164,7 @@ def test_ai_dialog_short_request(page, api_base, web_base):
     open_user(page, web_base, api_base, user)
     page.click("#ai-btn")
     short = page.locator("#ai-short")
-    url = f"{api_base}/api/v1/help?u={user}"
+    url = f"{api_base}/help/{user}"
     assert url in short.input_value() and "（ここにPINを記入）" in short.input_value()
     expect(page.locator("#ai-local-warning")).to_be_visible()
     page.fill("#ai-pin", "1234")
@@ -187,7 +187,7 @@ def test_ai_one_click_copy_when_editing(page, api_base, web_base):
     page.click("#ai-btn")
     expect(page.locator("#banner")).to_contain_text("依頼文をコピーしました")
     copied = page.evaluate("navigator.clipboard.readText()")
-    assert f"/api/v1/help?u={user}" in copied and "PIN: 1234" in copied
+    assert f"/help/{user}" in copied and "PIN: 1234" in copied and "推測せず" in copied
     expect(page.locator("#ai-dialog")).to_be_hidden()
     page.click("#banner-undo")
     expect(page.locator("#ai-dialog")).to_be_visible()

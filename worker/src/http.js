@@ -3,6 +3,9 @@
  */
 import { LIMITS } from "./validate.js";
 
+/** 応答を保存させないヘッダー．AIの読み取りの道具やブラウザに古いボードを使い回させない． */
+const NO_STORE = { "Cache-Control": "no-store" };
+
 /**
  * CORSのレスポンスヘッダーを生成する．
  *
@@ -33,7 +36,7 @@ export function corsHeaders(request, env) {
 export function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
+    headers: { "Content-Type": "application/json; charset=utf-8", ...NO_STORE },
   });
 }
 
@@ -44,7 +47,19 @@ export function json(body, status = 200) {
  * @returns {Response} Content-Type が text/markdown のレスポンス．
  */
 export function markdown(body) {
-  return new Response(body, { headers: { "Content-Type": "text/markdown; charset=utf-8" } });
+  return new Response(body, { headers: { "Content-Type": "text/markdown; charset=utf-8", ...NO_STORE } });
+}
+
+/**
+ * 生成AIの読み取りの道具向けのテキストのレスポンスを生成する．
+ * 道具によっては text/markdown や application/json を扱えないため，最も確実に読める text/plain で返す．
+ *
+ * @param {string} body - 本文（Markdown）．
+ * @param {number} [status=200] - HTTPステータスコード．
+ * @returns {Response} Content-Type が text/plain のレスポンス．
+ */
+export function plainText(body, status = 200) {
+  return new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", ...NO_STORE } });
 }
 
 /**

@@ -5,7 +5,7 @@
 import { boardMarkdown, helpText } from "./aitext.js";
 import { authorizeWrite } from "./auth.js";
 import { applyOpsAndSave, getHistoryBoard, listHistory, loadBoard, replaceBoard, restoreVersion } from "./boards.js";
-import { fail, json, markdown, readJson } from "./http.js";
+import { fail, json, markdown, plainText, readJson } from "./http.js";
 import { OpError } from "./ops.js";
 import { normalizeBoard, normalizeUserId, validateBoard } from "./validate.js";
 import { newId } from "../../docs/js/model.js";
@@ -28,14 +28,52 @@ function opFail(e) {
  * @returns {Promise<Response>} Markdown の説明文．
  */
 export async function getHelp(request, env) {
-  const url = new URL(request.url);
-  const userId = normalizeUserId(url.searchParams.get("u"));
-  const opts = { apiOrigin: url.origin };
+  return markdown(await buildHelp(env, new URL(request.url).origin, new URL(request.url).searchParams.get("u")));
+}
+
+/**
+ * 説明文を生成する．ユーザーが存在する場合は現在のボードと版を含める．
+ *
+ * @param {object} env - Workers の環境変数とバインディング．
+ * @param {string} apiOrigin - APIのオリジン．
+ * @param {string|null} rawUserId - 入力されたユーザーID．
+ * @returns {Promise<string>} Markdown の説明文．
+ */
+async function buildHelp(env, apiOrigin, rawUserId) {
+  const userId = normalizeUserId(rawUserId);
+  const opts = { apiOrigin };
   if (userId) {
     const current = await loadBoard(env, userId);
     if (current) Object.assign(opts, { userId, board: current.board, version: current.version });
   }
-  return markdown(helpText(opts));
+  return helpText(opts);
+}
+
+/**
+ * GET /help/:userId：生成AI向けの説明文（現在のボードを含む）を text/plain で返す．
+ * クエリを含まない短いURLとし，AIの読み取りの道具が確実に取得できるようにする．
+ *
+ * @param {object} env - Workers の環境変数とバインディング．
+ * @param {string} apiOrigin - APIのオリジン．
+ * @param {string} userId - ユーザーID（正規化済み）．
+ * @returns {Promise<Response>} 説明文．ユーザーが存在しない場合は 404 のテキスト．
+ */
+export async function getHelpText(env, apiOrigin, userId) {
+  if (!(await loadBoard(env, userId))) return plainText(`ユーザー「${userId}」は存在しません．ボードの内容を推測せず，利用者にユーザーIDを確認してください．\n`, 404);
+  return plainText(await buildHelp(env, apiOrigin, userId));
+}
+
+/**
+ * GET /md/:userId：ボードの Markdown を text/plain で返す．
+ *
+ * @param {object} env - Workers の環境変数とバインディング．
+ * @param {string} userId - ユーザーID（正規化済み）．
+ * @returns {Promise<Response>} ボードの Markdown．ユーザーが存在しない場合は 404 のテキスト．
+ */
+export async function getBoardText(env, userId) {
+  const current = await loadBoard(env, userId);
+  if (!current) return plainText(`ユーザー「${userId}」は存在しません．ボードの内容を推測せず，利用者にユーザーIDを確認してください．\n`, 404);
+  return plainText(boardMarkdown(userId, current.board, current.version));
 }
 
 /**

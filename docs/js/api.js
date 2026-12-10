@@ -128,12 +128,13 @@ export function restoreVersion(userId, version, token) {
 
 /**
  * 生成AI向けの説明文（現在のボードとリンクの作り方）のURLを返す．
+ * AIの読み取りの道具が確実に扱えるよう，クエリを含まない短いURL（text/plain で返る）とする．
  *
  * @param {string} userId - ユーザーID．
  * @returns {string} 説明文のURL．
  */
 export function helpUrl(userId) {
-  return `${API_BASE}/api/v1/help?u=${encodeURIComponent(userId)}`;
+  return `${API_BASE}/help/${encodeURIComponent(userId)}`;
 }
 
 /**
